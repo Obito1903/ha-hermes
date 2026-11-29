@@ -13,6 +13,7 @@ from .const import (
     CONF_INSTRUCTIONS,
     CONF_KIND,
     CONF_MODEL,
+    CONF_MULTIPLEX_PROFILES,
     CONF_PROFILE,
     CONF_PROFILES,
     CONF_PROVIDER,
@@ -49,7 +50,12 @@ async def async_get_config_entry_diagnostics(
     profiles = entry.data.get(CONF_PROFILES, [])
     gateway = {
         key: entry.data[key]
-        for key in (CONF_BASE_URL, CONF_VERIFY_SSL, CONF_DEFAULT_PROFILE)
+        for key in (
+            CONF_BASE_URL,
+            CONF_VERIFY_SSL,
+            CONF_DEFAULT_PROFILE,
+            CONF_MULTIPLEX_PROFILES,
+        )
         if key in entry.data
     }
     gateway[CONF_PROFILES] = [

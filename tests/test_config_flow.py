@@ -20,6 +20,7 @@ from custom_components.hermes.client import HermesTimeoutError
 from custom_components.hermes.const import (
     CONF_BASE_URL,
     CONF_DEFAULT_PROFILE,
+    CONF_MULTIPLEX_PROFILES,
     CONF_PROFILES,
     CONF_REAUTH_PROFILE,
 )
@@ -110,6 +111,7 @@ def user_input(gateway, **overrides):
     return {
         "base_url": gateway["url"],
         "verify_ssl": True,
+        "multiplex_profiles": True,
         "name": "restricted",
         "api_key": "restricted-key",
     } | overrides
@@ -137,6 +139,7 @@ async def test_create_entry_and_reject_duplicate(hass: HomeAssistant, gateway) -
     assert entry.data == {
         CONF_BASE_URL: gateway["url"],
         "verify_ssl": True,
+        CONF_MULTIPLEX_PROFILES: True,
         CONF_DEFAULT_PROFILE: "restricted",
         CONF_PROFILES: [{"name": "restricted", "api_key": "restricted-key"}],
     }
@@ -712,6 +715,122 @@ def usage_entity_id(hass, entry, usage):
         for entity in entities
         if entity.config_subentry_id == usage.subentry_id
     )
+
+
+@pytest.fixture
+async def single_gateway(aiohttp_server):
+    """Provide the add-on's direct API without its dashboard or profile routes."""
+    state = {"key": "restricted-key", "requests": [], "chat": [], "models": []}
+
+    async def models(request):
+        state["requests"].append((request.path, request.headers.get("Authorization")))
+        if request.headers.get("Authorization") != f"Bearer {state['key']}":
+            return web.Response(status=401)
+        return web.json_response({"object": "list", "data": state["models"]})
+
+    async def chat(request):
+        state["requests"].append((request.path, request.headers.get("Authorization")))
+        if request.headers.get("Authorization") != f"Bearer {state['key']}":
+            return web.Response(status=401)
+        state["chat"].append(
+            {
+                "body": await request.json(),
+                "session_id": request.headers["X-Hermes-Session-Id"],
+                "session_key": request.headers["X-Hermes-Session-Key"],
+            }
+        )
+        return web.Response(
+            body=(
+                b'data: {"choices":[{"delta":{"content":"Hello"},'
+                b'"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+            ),
+            content_type="text/event-stream",
+        )
+
+    app = web.Application()
+    app.router.add_get("/prefix/v1/models", models)
+    app.router.add_post("/prefix/v1/chat/completions", chat)
+    server = await aiohttp_server(app)
+    state["url"] = str(server.make_url("/prefix"))
+    return state
+
+
+async def test_single_profile_setup_conversation_and_reauth(hass, single_gateway):
+    """Connect to the direct API, retain sessions and reauthenticate its key."""
+    form = await start_flow(hass)
+    invalid = await hass.config_entries.flow.async_configure(
+        form["flow_id"],
+        user_input(single_gateway, multiplex_profiles=False, api_key="wrong"),
+    )
+    assert invalid["errors"] == {"base": "invalid_auth"}
+    result = await hass.config_entries.flow.async_configure(
+        form["flow_id"], user_input(single_gateway, multiplex_profiles=False)
+    )
+    entry = result["result"]
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data[CONF_MULTIPLEX_PROFILES] is False
+    assert single_gateway["requests"] == [
+        ("/prefix/v1/models", "Bearer wrong"),
+        ("/prefix/v1/models", "Bearer restricted-key"),
+        ("/prefix/v1/models", "Bearer restricted-key"),
+    ]
+
+    options = await hass.config_entries.options.async_init(entry.entry_id)
+    assert options["type"] is data_entry_flow.FlowResultType.ABORT
+    assert options["reason"] == "single_profile"
+    usage = await create_usage(
+        hass, entry, provider_name="manual-provider", model_name="manual-model"
+    )
+    assert all(path == "/prefix/v1/models" for path, _ in single_gateway["requests"])
+    agent_id = usage_entity_id(hass, entry, usage)
+    first = await conversation.async_converse(
+        hass, "Hello", None, Context(), language="en", agent_id=agent_id
+    )
+    assert first.response.speech["plain"]["speech"] == "Hello"
+    assert single_gateway["chat"][0]["body"]["provider"] == "manual-provider"
+    assert single_gateway["chat"][0]["body"]["model"] == "manual-model"
+    await conversation.async_converse(
+        hass,
+        "Again",
+        first.conversation_id,
+        Context(),
+        language="en",
+        agent_id=agent_id,
+    )
+    assert (
+        single_gateway["chat"][0]["session_id"]
+        == single_gateway["chat"][1]["session_id"]
+    )
+    assert (
+        single_gateway["chat"][0]["session_key"]
+        == single_gateway["chat"][1]["session_key"]
+    )
+    assert (
+        single_gateway["requests"][-2:]
+        == [("/prefix/v1/chat/completions", "Bearer restricted-key")] * 2
+    )
+
+    single_gateway["key"] = "new-key"
+    entry.async_start_reauth(hass, data={CONF_REAUTH_PROFILE: "restricted"})
+    await hass.async_block_till_done()
+    flows = hass.config_entries.flow.async_progress_by_handler("hermes")
+    result = await hass.config_entries.flow.async_configure(
+        flows[0]["flow_id"], {"api_key": "new-key"}
+    )
+    assert result["reason"] == "reauth_successful"
+    assert entry.data[CONF_PROFILES][0]["api_key"] == "new-key"
+    assert single_gateway["requests"][-1] == ("/prefix/v1/models", "Bearer new-key")
+
+
+async def test_single_profile_rejects_malformed_models(hass, single_gateway):
+    """A successful HTTP response must still contain a model list."""
+    single_gateway["models"] = "not-a-list"
+    form = await start_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        form["flow_id"], user_input(single_gateway, multiplex_profiles=False)
+    )
+    assert result["errors"] == {"base": "invalid_response"}
 
 
 async def test_conversation_streaming_sessions_context_and_lifecycle(hass, gateway):

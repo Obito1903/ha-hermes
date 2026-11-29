@@ -86,11 +86,21 @@ class HermesClient:
         base_url: str,
         *,
         verify_ssl: bool = True,
+        multiplex_profiles: bool = True,
     ) -> None:
         """Set up the client without owning the shared session."""
         self._session = session
         self._base_url = normalize_base_url(base_url)
         self._ssl = None if verify_ssl else False
+        self._multiplex_profiles = multiplex_profiles
+
+    def _profile_url(self, profile: str) -> URL:
+        """Return the API root for the selected profile."""
+        return (
+            self._base_url / "p" / profile
+            if self._multiplex_profiles
+            else self._base_url
+        )
 
     async def validate(self, *, profile: str, api_key: str, timeout: float) -> None:
         """Check gateway health and authenticate the requested profile."""
@@ -98,12 +108,20 @@ class HermesClient:
         if not api_key or timeout <= 0:
             raise ValueError("An API key and positive timeout are required")
 
+        if not self._multiplex_profiles:
+            models = await self._get_json(
+                self._base_url / "v1" / "models", api_key=api_key, timeout=timeout
+            )
+            if not isinstance(models.get("data"), list):
+                raise HermesProtocolError("Invalid model list")
+            return
+
         health = await self._get_json(self._base_url / "health", timeout=timeout)
         if health.get("status") != "ok":
             raise HermesProtocolError("Gateway health check did not report ok")
 
         capabilities = await self._get_json(
-            self._base_url / "p" / profile / "v1" / "capabilities",
+            self._profile_url(profile) / "v1" / "capabilities",
             api_key=api_key,
             timeout=timeout,
         )
@@ -118,7 +136,7 @@ class HermesClient:
         if not api_key or timeout <= 0:
             raise ValueError("An API key and positive timeout are required")
         response = await self._get_json(
-            self._base_url / "p" / profile / "api" / "model" / "options",
+            self._profile_url(profile) / "api" / "model" / "options",
             api_key=api_key,
             timeout=timeout,
         )
@@ -218,7 +236,7 @@ class HermesClient:
             "X-Hermes-Session-Key": session_key,
             "Idempotency-Key": idempotency_key,
         }
-        url = self._base_url / "p" / profile / "v1" / "chat" / "completions"
+        url = self._profile_url(profile) / "v1" / "chat" / "completions"
         try:
             async with self._session.post(
                 url,

@@ -9,10 +9,11 @@
     "step": {
       "user": {
         "title": "Connect to Hermes",
-        "description": "Use a dedicated restricted profile for Home Assistant. The profile's permissions are configured in Hermes.",
+        "description": "Use a dedicated restricted profile for Home Assistant. Disable profile multiplexing for a single-profile server, including the Hermes Home Assistant add-on. The profile name is a local label in that mode.",
         "data": {
           "base_url": "Gateway URL",
           "verify_ssl": "Verify TLS certificate",
+          "multiplex_profiles": "Profile multiplexing",
           "name": "Default restricted profile",
           "api_key": "Profile API key"
         }
@@ -137,7 +138,8 @@
       "invalid_response": "The gateway returned an unexpected response."
     },
     "abort": {
-      "profile_exists": "This profile is already allowed."
+      "profile_exists": "This profile is already allowed.",
+      "single_profile": "Additional profiles cannot be added in single-profile mode."
     }
   }
 }

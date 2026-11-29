@@ -44,6 +44,7 @@ from .const import (
     CONF_INSTRUCTIONS,
     CONF_KIND,
     CONF_MODEL,
+    CONF_MULTIPLEX_PROFILES,
     CONF_PROFILE,
     CONF_PROFILES,
     CONF_PROVIDER,
@@ -65,6 +66,7 @@ USER_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_BASE_URL): str,
         probatio.Required(CONF_VERIFY_SSL, default=True): bool,
+        probatio.Required(CONF_MULTIPLEX_PROFILES, default=True): bool,
         probatio.Required(CONF_NAME, default=DEFAULT_PROFILE): str,
         probatio.Required(probatio.Secret(CONF_API_KEY)): KEY_SELECTOR,
     }
@@ -81,12 +83,20 @@ KEY_SCHEMA = probatio.Schema(
 
 
 async def _validate(
-    hass: HomeAssistant, base_url: str, verify_ssl: bool, profile: str, api_key: str
+    hass: HomeAssistant,
+    base_url: str,
+    verify_ssl: bool,
+    profile: str,
+    api_key: str,
+    multiplex_profiles: bool,
 ) -> str | None:
     """Validate connection details and return a safe, localized error key."""
     try:
         client = HermesClient(
-            async_get_clientsession(hass), base_url, verify_ssl=verify_ssl
+            async_get_clientsession(hass),
+            base_url,
+            verify_ssl=verify_ssl,
+            multiplex_profiles=multiplex_profiles,
         )
         await client.validate(
             profile=profile, api_key=api_key, timeout=VALIDATION_TIMEOUT
@@ -156,6 +166,7 @@ class HermesConfigFlow(ConfigFlow, domain=DOMAIN):
                     user_input[CONF_VERIFY_SSL],
                     user_input[CONF_NAME],
                     user_input[CONF_API_KEY],
+                    user_input[CONF_MULTIPLEX_PROFILES],
                 )
                 if error:
                     errors["base"] = error
@@ -165,6 +176,9 @@ class HermesConfigFlow(ConfigFlow, domain=DOMAIN):
                         data={
                             CONF_BASE_URL: base_url,
                             CONF_VERIFY_SSL: user_input[CONF_VERIFY_SSL],
+                            CONF_MULTIPLEX_PROFILES: user_input[
+                                CONF_MULTIPLEX_PROFILES
+                            ],
                             CONF_DEFAULT_PROFILE: user_input[CONF_NAME],
                             CONF_PROFILES: [
                                 {
@@ -208,6 +222,7 @@ class HermesConfigFlow(ConfigFlow, domain=DOMAIN):
                     entry.data[CONF_VERIFY_SSL],
                     self._reauth_profile,
                     user_input[CONF_API_KEY],
+                    entry.data.get(CONF_MULTIPLEX_PROFILES, True),
                 )
                 if error:
                     errors["base"] = error
@@ -242,6 +257,8 @@ class HermesOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Collect a profile and its key without contacting it."""
+        if not self.config_entry.data.get(CONF_MULTIPLEX_PROFILES, True):
+            return self.async_abort(reason="single_profile")
         errors: dict[str, str] = {}
         if user_input is not None:
             errors = _input_errors(user_input[CONF_NAME], user_input[CONF_API_KEY])
@@ -275,6 +292,7 @@ class HermesOptionsFlow(OptionsFlow):
                 entry.data[CONF_VERIFY_SSL],
                 self._candidate[CONF_NAME],
                 self._candidate[CONF_API_KEY],
+                entry.data.get(CONF_MULTIPLEX_PROFILES, True),
             )
             if error:
                 return self.async_show_form(
@@ -471,6 +489,12 @@ class HermesUsageFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Discover providers, allowing manual entry if discovery fails."""
         errors: dict[str, str] = {}
+        if self._inventory is None and not self._get_entry().data.get(
+            CONF_MULTIPLEX_PROFILES, True
+        ):
+            if self._draft[CONF_PROFILE] not in self._allowed_profiles():
+                return self.async_abort(reason="profile_not_allowed")
+            self._inventory = {}
         if self._inventory is None:
             entry = self._get_entry()
             profile = self._draft[CONF_PROFILE]
@@ -481,6 +505,7 @@ class HermesUsageFlow(ConfigSubentryFlow):
                 async_get_clientsession(self.hass),
                 entry.data[CONF_BASE_URL],
                 verify_ssl=entry.data[CONF_VERIFY_SSL],
+                multiplex_profiles=entry.data.get(CONF_MULTIPLEX_PROFILES, True),
             )
             try:
                 self._inventory = await client.model_options(

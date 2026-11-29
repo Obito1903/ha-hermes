@@ -9,10 +9,11 @@
     "step": {
       "user": {
         "title": "Connecter Hermes",
-        "description": "Utilisez un profil restreint dédié à Home Assistant. Les autorisations du profil sont configurées dans Hermes.",
+        "description": "Utilisez un profil restreint dédié à Home Assistant. Désactivez le multiplexage pour un serveur à profil unique, notamment l'extension Hermes Home Assistant. Dans ce mode, le nom du profil est une étiquette locale.",
         "data": {
           "base_url": "URL de la passerelle",
           "verify_ssl": "Vérifier le certificat TLS",
+          "multiplex_profiles": "Multiplexage des profils",
           "name": "Profil restreint par défaut",
           "api_key": "Clé API du profil"
         }
@@ -137,7 +138,8 @@
       "invalid_response": "La passerelle a renvoyé une réponse inattendue."
     },
     "abort": {
-      "profile_exists": "Ce profil est déjà autorisé."
+      "profile_exists": "Ce profil est déjà autorisé.",
+      "single_profile": "Impossible d'ajouter des profils en mode profil unique."
     }
   }
 }

@@ -3,6 +3,7 @@
 DOMAIN = "hermes"
 
 CONF_BASE_URL = "base_url"
+CONF_MULTIPLEX_PROFILES = "multiplex_profiles"
 CONF_DEFAULT_PROFILE = "default_profile"
 CONF_PROFILES = "profiles"
 CONF_REAUTH_PROFILE = "reauth_profile"

@@ -10,6 +10,7 @@ from .client import HermesAuthenticationError, HermesClient, HermesError
 from .const import (
     CONF_BASE_URL,
     CONF_DEFAULT_PROFILE,
+    CONF_MULTIPLEX_PROFILES,
     CONF_PROFILES,
     VALIDATION_TIMEOUT,
 )
@@ -23,6 +24,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_get_clientsession(hass),
         entry.data[CONF_BASE_URL],
         verify_ssl=entry.data[CONF_VERIFY_SSL],
+        multiplex_profiles=entry.data.get(CONF_MULTIPLEX_PROFILES, True),
     )
     profile = entry.data[CONF_DEFAULT_PROFILE]
     key = next(
