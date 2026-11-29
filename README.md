@@ -7,7 +7,8 @@ A custom Home Assistant integration for connecting Assist to a
 
 This project is in early development. The integration does not yet connect to
 Hermes or provide a conversation agent, and setup intentionally aborts. It is
-not ready to install or use.
+not ready to install or use. The streaming HTTP client is not yet connected to
+the integration or verified against a live Hermes gateway.
 
 The planned first milestone supports multiple conversation usages, each with
 its own Hermes profile and optional model settings. Hermes controls Home
