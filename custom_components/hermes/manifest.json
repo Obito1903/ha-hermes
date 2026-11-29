@@ -1,0 +1,12 @@
+{
+  "domain": "hermes",
+  "name": "Hermes",
+  "codeowners": ["@Obito1903"],
+  "config_flow": true,
+  "dependencies": ["conversation"],
+  "documentation": "https://github.com/Obito1903/ha-hermes",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/Obito1903/ha-hermes/issues",
+  "version": "0.1.0"
+}

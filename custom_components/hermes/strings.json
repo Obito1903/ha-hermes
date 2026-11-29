@@ -1,0 +1,7 @@
+{
+  "config": {
+    "abort": {
+      "not_implemented": "Hermes setup is not available yet."
+    }
+  }
+}

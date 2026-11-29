@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version matching the integration manifest (for example 1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+
+          version = os.environ["VERSION"]
+          with open("custom_components/hermes/manifest.json", encoding="utf-8") as file:
+              manifest_version = json.load(file)["version"]
+          if not re.fullmatch(r"\d+\.\d+\.\d+", version) or version != manifest_version:
+              raise SystemExit("Version must be X.Y.Z and match manifest.json")
+          PY
+      - name: Create tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes
