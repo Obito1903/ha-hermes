@@ -1,8 +1,143 @@
 {
+  "exceptions": {
+    "authentication": { "message": "L'authentification Hermes a échoué. Mettez à jour la clé du profil." },
+    "timeout": { "message": "Hermes a mis trop de temps à répondre." },
+    "gateway_error": { "message": "Désolé, Hermes n'a pas pu répondre." },
+    "profile_not_allowed": { "message": "Ce profil Hermes n'est pas autorisé." }
+  },
   "config": {
-    "step": {},
+    "step": {
+      "user": {
+        "title": "Connecter Hermes",
+        "description": "Utilisez un profil restreint dédié à Home Assistant. Les autorisations du profil sont configurées dans Hermes.",
+        "data": {
+          "base_url": "URL de la passerelle",
+          "verify_ssl": "Vérifier le certificat TLS",
+          "name": "Profil restreint par défaut",
+          "api_key": "Clé API du profil"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Réauthentifier le profil Hermes",
+        "description": "Saisissez une nouvelle clé API pour le profil {profile}.",
+        "data": {
+          "api_key": "Clé API du profil"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Saisissez une URL HTTP ou HTTPS sans identifiants, paramètres ni fragment.",
+      "invalid_profile": "Le nom du profil doit commencer par une lettre ou un chiffre et ne contenir que des lettres, chiffres, tirets, points et traits de soulignement.",
+      "invalid_key": "Saisissez une clé API valide.",
+      "invalid_auth": "La clé API du profil a été refusée.",
+      "cannot_connect": "Impossible de joindre la passerelle.",
+      "timeout": "La requête vers la passerelle a expiré.",
+      "invalid_response": "La passerelle a renvoyé une réponse inattendue."
+    },
     "abort": {
-      "not_implemented": "La configuration de Hermes n'est pas encore disponible."
+      "already_configured": "Cette passerelle est déjà configurée.",
+      "profile_not_found": "Le profil ne figure plus dans la liste autorisée de la passerelle."
+    }
+  },
+  "config_subentries": {
+    "usage": {
+      "entry_type": "Usage",
+      "initiate_flow": {
+        "user": "Ajouter un usage",
+        "reconfigure": "Reconfigurer l'usage"
+      },
+      "step": {
+        "init": {
+          "title": "Configurer un usage Hermes",
+          "description": "Les entités de conversation et de tâche ne sont pas encore disponibles. Choisissez le style vocal pour les usages vocaux.",
+          "data": {
+            "name": "Nom de l'usage",
+            "profile": "Profil autorisé",
+            "kind": "Type d'usage",
+            "style": "Style de réponse",
+            "reasoning_effort": "Effort de raisonnement",
+            "instructions": "Instructions supplémentaires",
+            "timeout": "Délai maximal de requête",
+            "session_idle": "Délai d'inactivité de session"
+          }
+        },
+        "confirm": {
+          "title": "Confirmer le profil pour cet usage",
+          "description": "Le profil {profile} peut disposer de permissions et d'outils plus étendus que le profil restreint par défaut. Confirmez que cet usage peut l'utiliser."
+        },
+        "provider": {
+          "title": "Choisir un fournisseur",
+          "description": "Laissez vide pour utiliser le fournisseur par défaut du profil. Vous pouvez saisir un fournisseur personnalisé.",
+          "data": {
+            "provider": "Fournisseur"
+          }
+        },
+        "model": {
+          "title": "Choisir un modèle",
+          "description": "Laissez vide pour utiliser le modèle par défaut du fournisseur, ou saisissez un modèle personnalisé.",
+          "data": {
+            "model": "Modèle"
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Saisissez un nom d'usage.",
+        "name_exists": "Un usage porte déjà ce nom.",
+        "profile_not_allowed": "Ce profil ne figure pas dans la liste autorisée de la passerelle.",
+        "invalid_duration": "Saisissez une durée positive et finie.",
+        "timeout": "La recherche de modèles a expiré. Vous pouvez saisir un fournisseur manuellement.",
+        "cannot_connect": "Impossible de rechercher les modèles. Vous pouvez saisir un fournisseur manuellement.",
+        "invalid_response": "La recherche de modèles a renvoyé une réponse inattendue. Vous pouvez saisir un fournisseur manuellement.",
+        "discovery_unavailable": "Cette passerelle ne prend pas en charge la recherche de modèles. Vous pouvez saisir un fournisseur manuellement."
+      },
+      "abort": {
+        "entry_not_loaded": "La passerelle doit être chargée pour configurer des usages.",
+        "profile_not_allowed": "Le profil sélectionné n'est plus autorisé.",
+        "name_exists": "Un usage porte déjà ce nom.",
+        "reauth_required": "La clé du profil a été refusée. Réauthentifiez la passerelle puis réessayez."
+      }
+    }
+  },
+  "selector": {
+    "usage_kind": {
+      "options": {
+        "conversation": "Conversation",
+        "task": "Tâche"
+      }
+    },
+    "usage_style": {
+      "options": {
+        "speech": "Vocal",
+        "rich": "Texte enrichi"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Autoriser un profil Hermes",
+        "description": "Saisissez le nom et la clé API du profil supplémentaire.",
+        "data": {
+          "name": "Profil",
+          "api_key": "Clé API du profil"
+        }
+      },
+      "confirm": {
+        "title": "Confirmer l'accès au profil",
+        "description": "Le profil {profile} peut disposer de permissions et d'outils plus étendus que le profil restreint par défaut. Ne continuez que si vous autorisez Home Assistant à utiliser ce profil."
+      }
+    },
+    "error": {
+      "invalid_profile": "Le nom du profil doit commencer par une lettre ou un chiffre et ne contenir que des lettres, chiffres, tirets, points et traits de soulignement.",
+      "invalid_key": "Saisissez une clé API valide.",
+      "profile_exists": "Ce profil est déjà autorisé.",
+      "invalid_auth": "La clé API du profil a été refusée.",
+      "cannot_connect": "Impossible de joindre la passerelle.",
+      "timeout": "La requête vers la passerelle a expiré.",
+      "invalid_response": "La passerelle a renvoyé une réponse inattendue."
+    },
+    "abort": {
+      "profile_exists": "Ce profil est déjà autorisé."
     }
   }
 }

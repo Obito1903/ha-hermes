@@ -36,7 +36,7 @@ class HermesAuthenticationError(HermesHTTPError):
 
 
 class HermesProtocolError(HermesError):
-    """The gateway returned an invalid or incomplete stream."""
+    """The gateway returned an invalid or incomplete response."""
 
 
 class HermesStreamError(HermesError):
@@ -56,6 +56,27 @@ class ChatEvent:
     finish_reason: str | None = None
 
 
+def validate_profile(profile: str) -> None:
+    """Reject profile names that cannot safely be used as a path segment."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", profile):
+        raise ValueError("Invalid Hermes profile name")
+
+
+def normalize_base_url(base_url: str) -> URL:
+    """Validate and normalize a gateway URL."""
+    url = URL(base_url.strip())
+    if (
+        url.scheme not in ("http", "https")
+        or not url.host
+        or url.user is not None
+        or url.query_string
+        or url.fragment
+    ):
+        raise ValueError("Gateway URL must be an HTTP(S) URL without credentials")
+    _ = url.port
+    return URL(str(url).rstrip("/"))
+
+
 class HermesClient:
     """Talk to a gateway using Home Assistant's shared aiohttp session."""
 
@@ -67,18 +88,91 @@ class HermesClient:
         verify_ssl: bool = True,
     ) -> None:
         """Set up the client without owning the shared session."""
-        url = URL(base_url)
-        if (
-            url.scheme not in ("http", "https")
-            or not url.host
-            or url.user is not None
-            or url.query_string
-            or url.fragment
-        ):
-            raise ValueError("Gateway URL must be an HTTP(S) URL without credentials")
         self._session = session
-        self._base_url = url
+        self._base_url = normalize_base_url(base_url)
         self._ssl = None if verify_ssl else False
+
+    async def validate(self, *, profile: str, api_key: str, timeout: float) -> None:
+        """Check gateway health and authenticate the requested profile."""
+        validate_profile(profile)
+        if not api_key or timeout <= 0:
+            raise ValueError("An API key and positive timeout are required")
+
+        health = await self._get_json(self._base_url / "health", timeout=timeout)
+        if health.get("status") != "ok":
+            raise HermesProtocolError("Gateway health check did not report ok")
+
+        capabilities = await self._get_json(
+            self._base_url / "p" / profile / "v1" / "capabilities",
+            api_key=api_key,
+            timeout=timeout,
+        )
+        if not isinstance(capabilities.get("features"), dict):
+            raise HermesProtocolError("Invalid gateway capabilities")
+
+    async def model_options(
+        self, *, profile: str, api_key: str, timeout: float
+    ) -> dict[str, list[str]]:
+        """Return the gateway's provider and model inventory for a profile."""
+        validate_profile(profile)
+        if not api_key or timeout <= 0:
+            raise ValueError("An API key and positive timeout are required")
+        response = await self._get_json(
+            self._base_url / "p" / profile / "api" / "model" / "options",
+            api_key=api_key,
+            timeout=timeout,
+        )
+        providers = response.get("providers")
+        if not isinstance(providers, list):
+            raise HermesProtocolError("Invalid model options")
+        result: dict[str, list[str]] = {}
+        for item in providers:
+            if not isinstance(item, dict):
+                raise HermesProtocolError("Invalid model provider")
+            slug = item.get("slug")
+            models = item.get("models")
+            if (
+                not isinstance(slug, str)
+                or not slug
+                or not isinstance(models, list)
+                or not all(isinstance(model, str) and model for model in models)
+            ):
+                raise HermesProtocolError("Invalid model provider")
+            result[slug] = sorted(set(result.get(slug, []) + models))
+        return result
+
+    async def _get_json(
+        self, url: URL, *, timeout: float, api_key: str | None = None
+    ) -> dict[str, Any]:
+        """Fetch a JSON object without following redirects or exposing errors."""
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else None
+        try:
+            async with self._session.get(
+                url,
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=timeout),
+                ssl=self._ssl,
+                allow_redirects=False,
+            ) as response:
+                if response.status == 401 and api_key:
+                    raise HermesAuthenticationError(response.status)
+                if response.status != 200:
+                    raise HermesHTTPError(response.status)
+                try:
+                    data = await response.json()
+                except (
+                    aiohttp.ContentTypeError,
+                    json.JSONDecodeError,
+                    UnicodeDecodeError,
+                ) as err:
+                    raise HermesProtocolError("Invalid JSON response") from err
+        except TimeoutError as err:
+            raise HermesTimeoutError("Hermes request timed out") from err
+        except aiohttp.ClientError as err:
+            raise HermesConnectionError("Could not communicate with Hermes") from err
+        if not isinstance(data, dict):
+            raise HermesProtocolError("Expected a JSON object")
+        return data
 
     async def stream_chat(
         self,
@@ -96,8 +190,7 @@ class HermesClient:
         model_options: Mapping[str, Any] | None = None,
     ) -> AsyncIterator[ChatEvent]:
         """Stream a single turn; conversation history stays on the server."""
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", profile):
-            raise ValueError("Invalid Hermes profile name")
+        validate_profile(profile)
         if not api_key or not prompt or not session_id or not session_key:
             raise ValueError("API key, prompt, and session identifiers are required")
         if not idempotency_key or timeout <= 0:

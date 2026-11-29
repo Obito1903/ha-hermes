@@ -1,8 +1,143 @@
 {
+  "exceptions": {
+    "authentication": { "message": "Hermes authentication failed. Please update the profile key." },
+    "timeout": { "message": "Hermes took too long to respond." },
+    "gateway_error": { "message": "Sorry, Hermes could not respond." },
+    "profile_not_allowed": { "message": "This Hermes profile is not allowed." }
+  },
   "config": {
-    "step": {},
+    "step": {
+      "user": {
+        "title": "Connect to Hermes",
+        "description": "Use a dedicated restricted profile for Home Assistant. The profile's permissions are configured in Hermes.",
+        "data": {
+          "base_url": "Gateway URL",
+          "verify_ssl": "Verify TLS certificate",
+          "name": "Default restricted profile",
+          "api_key": "Profile API key"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate Hermes profile",
+        "description": "Enter a new API key for profile {profile}.",
+        "data": {
+          "api_key": "Profile API key"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter an HTTP or HTTPS gateway URL without credentials, query, or fragment.",
+      "invalid_profile": "Use a profile name containing only letters, numbers, underscores, dots, and hyphens, starting with a letter or number.",
+      "invalid_key": "Enter a valid API key.",
+      "invalid_auth": "The profile API key was rejected.",
+      "cannot_connect": "Could not connect to the gateway.",
+      "timeout": "The gateway request timed out.",
+      "invalid_response": "The gateway returned an unexpected response."
+    },
     "abort": {
-      "not_implemented": "Hermes setup is not available yet."
+      "already_configured": "This gateway is already configured.",
+      "profile_not_found": "The profile is no longer in the gateway allowlist."
+    }
+  },
+  "config_subentries": {
+    "usage": {
+      "entry_type": "Usage",
+      "initiate_flow": {
+        "user": "Add usage",
+        "reconfigure": "Reconfigure usage"
+      },
+      "step": {
+        "init": {
+          "title": "Configure a Hermes usage",
+          "description": "Conversation and task entities are not available yet. Select speech style for voice usages.",
+          "data": {
+            "name": "Usage name",
+            "profile": "Allowed profile",
+            "kind": "Usage type",
+            "style": "Response style",
+            "reasoning_effort": "Reasoning effort",
+            "instructions": "Additional instructions",
+            "timeout": "Request timeout",
+            "session_idle": "Session idle timeout"
+          }
+        },
+        "confirm": {
+          "title": "Confirm profile for this usage",
+          "description": "Profile {profile} may have broader permissions and tools than the restricted default. Confirm that this usage may use it."
+        },
+        "provider": {
+          "title": "Choose a provider",
+          "description": "Leave empty to use the profile's default. You can enter a custom provider when needed.",
+          "data": {
+            "provider": "Provider"
+          }
+        },
+        "model": {
+          "title": "Choose a model",
+          "description": "Leave empty to use the provider's default, or enter a custom model.",
+          "data": {
+            "model": "Model"
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Enter a usage name.",
+        "name_exists": "A usage with this name already exists.",
+        "profile_not_allowed": "This profile is not in the gateway allowlist.",
+        "invalid_duration": "Enter a finite, positive duration.",
+        "timeout": "Model discovery timed out. You can enter a provider manually.",
+        "cannot_connect": "Could not reach model discovery. You can enter a provider manually.",
+        "invalid_response": "Model discovery returned an unexpected response. You can enter a provider manually.",
+        "discovery_unavailable": "This gateway does not support model discovery. You can enter a provider manually."
+      },
+      "abort": {
+        "entry_not_loaded": "The gateway must be loaded before configuring usages.",
+        "profile_not_allowed": "The selected profile is no longer allowed.",
+        "name_exists": "A usage with this name already exists.",
+        "reauth_required": "The profile key was rejected. Reauthenticate the gateway, then try again."
+      }
+    }
+  },
+  "selector": {
+    "usage_kind": {
+      "options": {
+        "conversation": "Conversation",
+        "task": "Task"
+      }
+    },
+    "usage_style": {
+      "options": {
+        "speech": "Speech",
+        "rich": "Rich text"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Add an allowed Hermes profile",
+        "description": "Enter the name and API key of an additional profile.",
+        "data": {
+          "name": "Profile",
+          "api_key": "Profile API key"
+        }
+      },
+      "confirm": {
+        "title": "Confirm profile access",
+        "description": "Profile {profile} may have broader permissions and tools than the restricted default profile. Only continue if you trust this profile to be used by Home Assistant."
+      }
+    },
+    "error": {
+      "invalid_profile": "Use a profile name containing only letters, numbers, underscores, dots, and hyphens, starting with a letter or number.",
+      "invalid_key": "Enter a valid API key.",
+      "profile_exists": "This profile is already allowed.",
+      "invalid_auth": "The profile API key was rejected.",
+      "cannot_connect": "Could not connect to the gateway.",
+      "timeout": "The gateway request timed out.",
+      "invalid_response": "The gateway returned an unexpected response."
+    },
+    "abort": {
+      "profile_exists": "This profile is already allowed."
     }
   }
 }
